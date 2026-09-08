@@ -152,6 +152,19 @@ storage:     172.18.0.80-172.18.0.90
 tenant:      172.19.0.80-172.19.0.90
 ```
 
+* (optional) Use fresh s2i images to get opendev/master content for the
+  OpenStack services:
+```bash
+make openstack_versions_master
+```
+This fetches the current `master-latest` image digests and creates the
+`OpenStackVersion` CR. Run it after `make openstack` (so the CRDs exist) and
+before `make openstack_deploy`; `OPENSTACK_VERSION_NAME` must match the name of
+the `OpenStackControlPlane` you are about to deploy (it defaults to
+`openstack-galera-network-isolation`). Catalog tags pin specific image SHAs, so
+re-running this target is how you roll forward to newer upstream builds without
+deploying a new catalog version.
+
 * (optional) deploy ceph container using storage network
 ```bash
 HOSTNETWORK=false NETWORKS_ANNOTATION=\'[\{\"name\":\"storage\",\"namespace\":\"openstack\"\}]\' MON_IP=172.18.0.30 make ceph TIMEOUT=90
