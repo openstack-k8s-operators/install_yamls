@@ -1,4 +1,7 @@
 ---
+# Downloads from external sites are retried a few times: they fail
+# intermittently (timeouts, transient HTTP errors, expired signed URLs).
+# `until` is explicit because `retries` alone is ignored before ansible-core 2.16.
 - name: Install build dependencies
   become: true
   tags:
@@ -50,6 +53,10 @@
     checksum: >-
       sha256:https://github.com/operator-framework/operator-registry/releases/{{
       opm_url_suffix }}/checksums.txt
+  register: _opm_download
+  until: _opm_download is succeeded
+  retries: 5
+  delay: 30
 
 - name: Set oc-mirror download url
   tags:
@@ -68,6 +75,10 @@
     checksum: >-
       sha256:https://mirror.openshift.com/pub/openshift-v4/clients/ocp/{{
       oc_mirror_version }}/sha256sum.txt
+  register: _oc_mirror_download
+  until: _oc_mirror_download is succeeded
+  retries: 5
+  delay: 30
 
 - name: Extract oc-mirror
   tags:
@@ -125,6 +136,10 @@
     checksum: >-
       sha256:https://github.com/operator-framework/operator-sdk/releases/download/{{
       sdk_version }}/checksums.txt
+  register: _operator_sdk_download
+  until: _operator_sdk_download is succeeded
+  retries: 5
+  delay: 30
 
 - name: Download kustomize archive
   tags:
@@ -139,6 +154,10 @@
     checksum: >-
       sha256:https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F{{
       kustomize_version }}/checksums.txt
+  register: _kustomize_download
+  until: _kustomize_download is succeeded
+  retries: 5
+  delay: 30
 
 - name: Extract kustomize
   tags:
@@ -166,6 +185,10 @@
     timeout: 30
     checksum: >-
       sha256:https://dl.k8s.io/release/{{ kubectl_version }}/bin/linux/amd64/kubectl.sha256
+  register: _kubectl_download
+  until: _kubectl_download is succeeded
+  retries: 5
+  delay: 30
 
 - name: Download kuttl
   tags:
@@ -180,6 +203,10 @@
     checksum: >-
       sha256:https://github.com/kudobuilder/kuttl/releases/download/v{{
       kuttl_version }}/checksums.txt
+  register: _kuttl_download
+  until: _kuttl_download is succeeded
+  retries: 5
+  delay: 30
 
 - name: Download chainsaw archive
   tags:
@@ -194,6 +221,10 @@
     checksum: >-
       sha256:https://github.com/kyverno/chainsaw/releases/download/v{{
       chainsaw_version }}/checksums.txt
+  register: _chainsaw_download
+  until: _chainsaw_download is succeeded
+  retries: 5
+  delay: 30
 
 - name: Extract chainsaw
   tags:
@@ -222,6 +253,9 @@
     url: "https://github.com/mikefarah/yq/releases/download/{{ yq_version }}/checksums-bsd"
     return_content: true
   register: _yq_checksums
+  until: _yq_checksums is succeeded
+  retries: 5
+  delay: 30
 
 - name: Extract yq SHA256 checksum
   tags:
@@ -241,6 +275,10 @@
     mode: '0644'
     timeout: 30
     checksum: "sha256:{{ _yq_sha256 }}"
+  register: _yq_download
+  until: _yq_download is succeeded
+  retries: 5
+  delay: 30
 
 - name: Extract yq
   tags:
@@ -298,6 +336,10 @@
         timeout: 60
         checksum: >-
           sha256:https://dl.google.com/go/go{{ go_version }}.linux-amd64.tar.gz.sha256
+      register: _golang_download
+      until: _golang_download is succeeded
+      retries: 5
+      delay: 30
 
     - name: Extract golang
       ansible.builtin.unarchive:
