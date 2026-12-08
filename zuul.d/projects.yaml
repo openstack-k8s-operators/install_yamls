@@ -8,13 +8,3 @@
             dependencies:
               - openstack-k8s-operators-content-provider
         - podified-multinode-edpm-deployment-crc: *content_provider
-        - adoption-standalone-to-crc-ceph-provider: &adoption_vars
-            dependencies:
-              - openstack-k8s-operators-content-provider
-            files:
-              - ^devsetup/Makefile
-              - ^devsetup/scripts/standalone.sh
-              - ^devsetup/scripts/common.sh
-              - ^devsetup/standalone/*
-              - ^zuul.d/projects.yaml
-        - adoption-standalone-to-crc-no-ceph-provider: *adoption_vars
