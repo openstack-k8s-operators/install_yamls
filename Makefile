@@ -2985,6 +2985,8 @@ test_operator_kuttl: export NAMESPACE = ${TEST_KUTTL_NAMESPACE}
 test_operator_kuttl: kuttl_common_prep test_operator test_operator_deploy_prep
 	$(eval $(call vars,$@,test))
 	make wait
+	oc -n ${OPERATOR_NAMESPACE} set env deployment/test-operator-controller-manager TEST_OPERATOR_ALLOWED_NAMESPACES="${NAMESPACE},openstack,openstack2,tobiko"
+	oc -n ${OPERATOR_NAMESPACE} rollout status deployment/test-operator-controller-manager --timeout=300s
 	make test_operator_kuttl_run
 	make deploy_cleanup
 	make test_operator_cleanup
