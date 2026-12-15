@@ -36,6 +36,10 @@ for img in "${images[@]}"; do
 done
 
 echo "Found ${#images[@]} images to process"
+if [ ${#images[@]} -eq 0 ]; then
+    echo "ERROR: No images found in ${MAPPINGS_FILE}"
+    exit 1
+fi
 echo ""
 
 # Function to convert s2i build target to quay.io image name
@@ -52,7 +56,11 @@ get_digest_via_api() {
 
     local url="https://${REGISTRY_URL}/api/v1/repository/${REGISTRY_ORG}/${repo_name}/tag/?specificTag=${tag_name}"
     local response
-    response=$(curl -s "$url" 2>/dev/null)
+    if ! response=$(curl -fsS --connect-timeout 10 --max-time 30 \
+        --retry 3 --retry-delay 1 "$url" 2>/dev/null); then
+        echo ""
+        return 1
+    fi
 
     if [ -z "$response" ]; then
         echo ""
@@ -61,7 +69,9 @@ get_digest_via_api() {
 
     # Extract manifest_digest from the JSON response
     local digest
-    digest=$(echo "$response" | jq -r ".tags[] | select(.name==\"${tag_name}\") | .manifest_digest" 2>/dev/null | head -1)
+    if ! digest=$(echo "$response" | jq -r ".tags[] | select(.name==\"${tag_name}\") | .manifest_digest" 2>/dev/null | head -1); then
+        digest=""
+    fi
 
     if [ -n "$digest" ] && [ "$digest" != "null" ]; then
         echo "$digest"
@@ -84,7 +94,7 @@ for img in "${images[@]}"; do
 
     echo -n "Fetching digest for ${img} -> ${img_name}... "
 
-    digest=$(get_digest_via_api "$img_name" "$TAG")
+    digest=$(get_digest_via_api "$img_name" "$TAG") || digest=""
 
     if [ -n "$digest" ] && [[ "$digest" =~ ^sha256: ]]; then
         IMAGE_DIGESTS["$img"]="${REGISTRY_URL}/${REGISTRY_ORG}/${img_name}@${digest}"
@@ -111,8 +121,9 @@ fi
 
 echo ""
 
-if [ ${success_count} -eq 0 ]; then
-    echo "ERROR: No images were successfully fetched!"
+if [ ${failed_count} -gt 0 ]; then
+    echo "ERROR: Failed to fetch ${failed_count} of ${#images[@]} image digests;"
+    echo "refusing to generate an incomplete OpenStackVersion."
     exit 1
 fi
 
@@ -135,7 +146,7 @@ PATCH_CONTENT=$(cat <<EOF
 apiVersion: core.openstack.org/v1beta1
 kind: OpenStackVersion
 metadata:
-  name: openstack-galera-network-isolation
+  name: ${OPENSTACK_VERSION_NAME}
   namespace: ${NAMESPACE}
 spec:
   customContainerImages:
