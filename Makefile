@@ -3120,3 +3120,30 @@ set_slower_etcd_profile:  ## that is a helper for the CI jobs, where OpenShift A
 	# need to wait until the etcd pod would apply new rules
 	sleep 60
 	timeout $(TIMEOUT) bash -c "while ! (timeout 5 oc get pods -n openshift-etcd -o jsonpath='{.items[*].status.phase}' | grep -qE '^Running'); do sleep 10; done"
+
+# Fetch the newest s2i image tags (opendev master) and create an
+# OpenStackVersion CR so the control plane and data plane use those images.
+# Unlike catalog tags, which pin specific SHAs, re-running this rolls the
+# images forward to newer upstream builds. Run it after `make openstack`
+# (so the CRDs exist) and before `make openstack_deploy`.
+OPENSTACK_SERVICES_TAG ?= master-latest
+OPENSTACK_SERVICES_REGISTRY ?= quay.io/openstack-s2i-containers
+# Must match the name of the OpenStackControlPlane that will be deployed.
+OPENSTACK_VERSION_NAME ?= openstack-galera-network-isolation
+
+.PHONY: openstack_versions_fetch
+openstack_versions_fetch: export OV_OUTPUT_FILE=${OUT}/openstack_versions_master.yaml
+openstack_versions_fetch: ## fetches the newest s2i image digests into an OpenStackVersion manifest
+	mkdir -p "$(OUT)"
+	curl -fsS --connect-timeout 10 --max-time 60 --retry 3 \
+		--output $(OUT)/image-mappings.yaml \
+		https://raw.githubusercontent.com/openstack-k8s-operators/s2i-openstack-containers/refs/heads/main/containers/image-mappings.yaml
+	OUTPUT_FILE=$(OV_OUTPUT_FILE) REGISTRY=$(OPENSTACK_SERVICES_REGISTRY) TAG=$(OPENSTACK_SERVICES_TAG) \
+		NAMESPACE=$(NAMESPACE) OPENSTACK_VERSION_NAME=$(OPENSTACK_VERSION_NAME) \
+		bash scripts/fetch-image-digests.sh $(OUT)/image-mappings.yaml
+
+.PHONY: openstack_versions_master
+openstack_versions_master: export OV_MASTER_PATCHFILE=${OUT}/openstack_versions_master.yaml
+openstack_versions_master: export OUTPUT_FORMAT=patch
+openstack_versions_master: openstack_versions_fetch ## creates the OpenStackVersion CR using the newest s2i images
+	oc apply -f $(OV_MASTER_PATCHFILE)
